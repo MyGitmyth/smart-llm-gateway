@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Operator-configurable request rate-limit settings (`GATEWAY_RATE_LIMIT_CAPACITY`, `GATEWAY_RATE_LIMIT_REFILL_PER_SECOND`) with bounded validation, applied to both the in-process and Redis token buckets.
+
 ## v0.2.0
 
 - Limited OpenAI-style text chat completions and model discovery, with explicit rejection of unsupported features.

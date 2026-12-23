@@ -74,3 +74,24 @@ class GatewayTests(unittest.TestCase):
             r=scenario(name,"hello");self.assertTrue(r["requests"])
         self.assertEqual(scenario("rate_limit","hello")["requests"][1]["status"],"limited")
         self.assertEqual(scenario("team_isolation","hello")["requests"][1]["status"],"ok")
+
+    def test_rate_limit_settings_defaults_and_team_isolation(self):
+        self.assertEqual(rate_limit_settings({}),(10,1.0))
+        capacity,refill=rate_limit_settings({"GATEWAY_RATE_LIMIT_CAPACITY":"2","GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"0.5"})
+        self.assertEqual((capacity,refill),(2,0.5))
+        now=[0];bucket=MemoryBucket(capacity,refill,lambda:now[0])
+        self.assertTrue(bucket.allow("a"));self.assertTrue(bucket.allow("a"));self.assertFalse(bucket.allow("a"))
+        self.assertTrue(bucket.allow("b"))  # one team exhausting its bucket does not block another
+        now[0]=2;self.assertTrue(bucket.allow("a"))  # 0.5/second refills one token in two seconds
+    def test_rate_limit_settings_reject_invalid_values(self):
+        invalid=[{"GATEWAY_RATE_LIMIT_CAPACITY":value} for value in ("0","-1","10001","2.5","many","")]
+        invalid+=[{"GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":value} for value in ("0","-1","10001","nan","inf","many","")]
+        for environ in invalid:
+            with self.subTest(environ=environ):
+                with self.assertRaises(ValueError):rate_limit_settings(environ)
+    def test_redis_bucket_uses_the_same_settings(self):
+        import importlib.util
+        if importlib.util.find_spec("redis") is None:self.skipTest("redis extra not installed")
+        capacity,refill=rate_limit_settings({"GATEWAY_RATE_LIMIT_CAPACITY":"3","GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"0.25"})
+        bucket=RedisBucket("redis://127.0.0.1:6379/0",capacity,refill)
+        self.assertEqual((bucket.capacity,bucket.refill),(3,0.25))

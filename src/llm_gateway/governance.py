@@ -1,5 +1,5 @@
 """Atomic per-team budget reservation and rate limiting."""
-import math, sqlite3, threading, time, uuid
+import math, os, sqlite3, threading, time, uuid
 from datetime import datetime,timezone
 from pathlib import Path
 class LimitError(Exception): pass
@@ -34,9 +34,45 @@ class Ledger:
             r=c.execute("SELECT COUNT(*),COALESCE(SUM(COALESCE(actual_tokens,reserved_tokens)),0),COALESCE(SUM(COALESCE(actual_cost,reserved_cost)),0),COALESCE(SUM(CASE WHEN actual_tokens IS NULL THEN 1 ELSE 0 END),0) FROM attempts WHERE team=? AND day=?",(team,day)).fetchone()
             return dict(attempts=r[0],accounted_tokens=r[1],estimated_cost_microusd=r[2],unknown_attempts=r[3],day=day)
 
+
+RATE_LIMIT_CAPACITY_ENV="GATEWAY_RATE_LIMIT_CAPACITY"
+RATE_LIMIT_REFILL_ENV="GATEWAY_RATE_LIMIT_REFILL_PER_SECOND"
+MAX_RATE_LIMIT_CAPACITY=10000
+MAX_RATE_LIMIT_REFILL=10000
+
+def rate_limit_settings(environ=None):
+    """Operator rate-limit settings: (capacity, refill per second).
+
+    Defaults preserve the historical bucket (capacity 10, refill 1/second).
+    Values are bounded and validated explicitly; an invalid setting fails
+    start-up naming the variable, without echoing its value.
+    """
+    environ=os.environ if environ is None else environ
+    raw_capacity=environ.get(RATE_LIMIT_CAPACITY_ENV)
+    if raw_capacity is None:
+        capacity=10
+    else:
+        try:
+            capacity=int(raw_capacity.strip(),10)
+        except (AttributeError,ValueError):
+            raise ValueError(f"{RATE_LIMIT_CAPACITY_ENV} must be an integer between 1 and {MAX_RATE_LIMIT_CAPACITY}") from None
+        if not 1<=capacity<=MAX_RATE_LIMIT_CAPACITY:
+            raise ValueError(f"{RATE_LIMIT_CAPACITY_ENV} must be an integer between 1 and {MAX_RATE_LIMIT_CAPACITY}")
+    raw_refill=environ.get(RATE_LIMIT_REFILL_ENV)
+    if raw_refill is None:
+        refill=1.0
+    else:
+        try:
+            refill=float(raw_refill.strip())
+        except (AttributeError,ValueError):
+            raise ValueError(f"{RATE_LIMIT_REFILL_ENV} must be a number above 0 and at most {MAX_RATE_LIMIT_REFILL}") from None
+        if not math.isfinite(refill) or not 0<refill<=MAX_RATE_LIMIT_REFILL:
+            raise ValueError(f"{RATE_LIMIT_REFILL_ENV} must be a number above 0 and at most {MAX_RATE_LIMIT_REFILL}")
+    return capacity,refill
+
 class MemoryBucket:
     def __init__(self,capacity=10,refill=1,clock=time.monotonic):
-        if capacity<1 or refill<=0:raise ValueError("Invalid rate limit")
+        if not math.isfinite(capacity) or not math.isfinite(refill) or capacity<1 or refill<=0:raise ValueError("Invalid rate limit")
         self.capacity,self.refill,self.clock=capacity,refill,clock;self.buckets={};self.lock=threading.Lock()
     def allow(self,key):
         with self.lock:
@@ -62,7 +98,7 @@ return allowed
 class RedisBucket:
     def __init__(self,url,capacity=10,refill=1,namespace="llm-gateway"):
         import redis
-        if capacity<1 or refill<=0:raise ValueError("Invalid rate limit")
+        if not math.isfinite(capacity) or not math.isfinite(refill) or capacity<1 or refill<=0:raise ValueError("Invalid rate limit")
         self.client=redis.Redis.from_url(url,socket_timeout=2,socket_connect_timeout=2)
         self.script=self.client.register_script(LUA);self.capacity,self.refill,self.namespace=capacity,refill,namespace
     def allow(self,key):

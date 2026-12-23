@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from .compat import ChatRequest
 from pydantic import BaseModel,Field
 from .core import Gateway,Route,TeamPolicy,Circuit
-from .governance import Ledger,MemoryBucket,RedisBucket,LimitError
+from .governance import Ledger,MemoryBucket,RedisBucket,LimitError,rate_limit_settings
 from .providers import HTTPProvider,DemoProvider,ProviderError
 
 class Ask(BaseModel):
@@ -45,7 +45,8 @@ def configured():
             routes.append(Route(HTTPProvider(name,os.environ[prefix+"_MODEL"],key=os.environ[prefix+"_API_KEY"]),*price))
         else:raise ValueError("Unknown configured provider")
     redis_url=os.getenv("REDIS_URL")
-    limiter=RedisBucket(redis_url) if redis_url else MemoryBucket()
+    capacity,refill=rate_limit_settings()
+    limiter=RedisBucket(redis_url,capacity,refill) if redis_url else MemoryBucket(capacity,refill)
     tracer=None
     if os.getenv("ENABLE_OTEL")=="1":
         from opentelemetry.sdk.trace import TracerProvider
