@@ -39,6 +39,9 @@ RATE_LIMIT_CAPACITY_ENV="GATEWAY_RATE_LIMIT_CAPACITY"
 RATE_LIMIT_REFILL_ENV="GATEWAY_RATE_LIMIT_REFILL_PER_SECOND"
 MAX_RATE_LIMIT_CAPACITY=10000
 MAX_RATE_LIMIT_REFILL=10000
+# RedisBucket expires an idle bucket after ceil(capacity/refill)+1 seconds;
+# keep that TTL inside the signed 32-bit range Redis accepts for EXPIRE.
+MAX_RATE_LIMIT_TTL_SECONDS=2**31-1
 
 def rate_limit_settings(environ=None):
     """Operator rate-limit settings: (capacity, refill per second).
@@ -68,6 +71,8 @@ def rate_limit_settings(environ=None):
             raise ValueError(f"{RATE_LIMIT_REFILL_ENV} must be a number above 0 and at most {MAX_RATE_LIMIT_REFILL}") from None
         if not math.isfinite(refill) or not 0<refill<=MAX_RATE_LIMIT_REFILL:
             raise ValueError(f"{RATE_LIMIT_REFILL_ENV} must be a number above 0 and at most {MAX_RATE_LIMIT_REFILL}")
+    if capacity/refill>MAX_RATE_LIMIT_TTL_SECONDS:
+        raise ValueError(f"{RATE_LIMIT_REFILL_ENV} is too small for {RATE_LIMIT_CAPACITY_ENV}: an idle bucket would need a Redis expiry above {MAX_RATE_LIMIT_TTL_SECONDS} seconds")
     return capacity,refill
 
 class MemoryBucket:
@@ -98,7 +103,7 @@ return allowed
 class RedisBucket:
     def __init__(self,url,capacity=10,refill=1,namespace="llm-gateway"):
         import redis
-        if not math.isfinite(capacity) or not math.isfinite(refill) or capacity<1 or refill<=0:raise ValueError("Invalid rate limit")
+        if not math.isfinite(capacity) or not math.isfinite(refill) or capacity<1 or refill<=0 or capacity/refill>MAX_RATE_LIMIT_TTL_SECONDS:raise ValueError("Invalid rate limit")
         self.client=redis.Redis.from_url(url,socket_timeout=2,socket_connect_timeout=2)
         self.script=self.client.register_script(LUA);self.capacity,self.refill,self.namespace=capacity,refill,namespace
     def allow(self,key):

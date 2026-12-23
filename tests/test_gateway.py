@@ -89,6 +89,13 @@ class GatewayTests(unittest.TestCase):
         for environ in invalid:
             with self.subTest(environ=environ):
                 with self.assertRaises(ValueError):rate_limit_settings(environ)
+    def test_rate_limit_settings_reject_unrepresentable_redis_ttl(self):
+        # capacity/refill is the idle-bucket Redis expiry; 10/1e-20 seconds
+        # overflows EXPIRE and would fail every request instead of start-up.
+        with self.assertRaises(ValueError):rate_limit_settings({"GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"1e-20"})
+        with self.assertRaises(ValueError):rate_limit_settings({"GATEWAY_RATE_LIMIT_CAPACITY":"10000","GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"0.000001"})
+        # A slow but representable refill stays accepted.
+        self.assertEqual(rate_limit_settings({"GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"0.001"}),(10,0.001))
     def test_redis_bucket_uses_the_same_settings(self):
         import importlib.util
         if importlib.util.find_spec("redis") is None:self.skipTest("redis extra not installed")
