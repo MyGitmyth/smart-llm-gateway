@@ -2,6 +2,7 @@
 import json,os,secrets,tempfile,time
 from pathlib import Path
 from importlib.resources import files
+from importlib.metadata import PackageNotFoundError, version
 from typing import Literal
 from fastapi import FastAPI, HTTPException, Header, Response
 from fastapi.responses import HTMLResponse,PlainTextResponse,JSONResponse
@@ -54,7 +55,9 @@ def configured():
     return Gateway(routes,Ledger(Path(os.getenv("GATEWAY_DB",".cache/gateway.sqlite"))),limiter,policies,tracer=tracer),keys
 
 def create_app(gateway=None, team_keys=None):
-    app=FastAPI(title="Smart LLM Gateway",version="0.2.0")
+    try: api_version=version("smart-llm-gateway")
+    except PackageNotFoundError: api_version="0+unknown"  # uninstalled source checkout
+    app=FastAPI(title="Smart LLM Gateway",version=api_version)
     g,keys=configured() if gateway is None else (gateway,team_keys or {})
     def auth(authorization):
         if not authorization or not authorization.startswith("Bearer "):raise HTTPException(401,"Missing bearer token")

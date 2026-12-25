@@ -13,14 +13,15 @@ Smart LLM Gateway is an early-stage, MIT-licensed reliability gateway for develo
 
 - [ ] Review and verify incoming contributions; close linked issues when their acceptance criteria pass.
 - [ ] Ensure configurable rate limiting handles boundary values consistently with Redis expiry behavior ([#1](https://github.com/MyGitmyth/smart-llm-gateway/issues/1)).
-- [ ] Improve deterministic chat adapter compatibility ([#5](https://github.com/MyGitmyth/smart-llm-gateway/issues/5)).
+- [x] Improve deterministic chat adapter compatibility ([#5](https://github.com/MyGitmyth/smart-llm-gateway/issues/5)).
 - [ ] Collect real installation feedback and resolve reproducible onboarding problems.
-- [ ] Cut the next release after CI, update changelog and acknowledge accepted contributions.
+- [ ] Cut the next release after CI, update changelog and acknowledge accepted contributions. See the [release procedure](docs/RELEASING.md).
 
 ## Distribution and usability
 
 - [ ] Set up PyPI distribution with verified project ownership and trusted publishing; publish only verified, versioned artifacts.
-- [ ] Keep a no-paid-key quickstart and add small reproducible client examples based on user needs.
+- [x] Publish a no-paid-key quickstart and curl smoke examples.
+- [ ] Expand small reproducible client examples based on actual user needs.
 - [ ] Evaluate operator-configured timeouts, explicit request cancellation, and additional error cases.
 
 ## Longer-term reliability research
