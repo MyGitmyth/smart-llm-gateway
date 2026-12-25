@@ -96,9 +96,17 @@ class GatewayTests(unittest.TestCase):
         with self.assertRaises(ValueError):rate_limit_settings({"GATEWAY_RATE_LIMIT_CAPACITY":"10000","GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"0.000001"})
         # A slow but representable refill stays accepted.
         self.assertEqual(rate_limit_settings({"GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"0.001"}),(10,0.001))
+        # Boundary: expiry is ceil(capacity/refill)+1, so capacity/refill may
+        # reach MAX-1 (expiry exactly MAX) but not MAX (expiry MAX+1).
+        largest=str(1/(MAX_RATE_LIMIT_TTL_SECONDS-1))
+        self.assertEqual(rate_limit_settings({"GATEWAY_RATE_LIMIT_CAPACITY":"1","GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":largest}),(1,float(largest)))
+        first_rejected=str(1/MAX_RATE_LIMIT_TTL_SECONDS)
+        with self.assertRaises(ValueError):rate_limit_settings({"GATEWAY_RATE_LIMIT_CAPACITY":"1","GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":first_rejected})
     def test_redis_bucket_uses_the_same_settings(self):
         import importlib.util
         if importlib.util.find_spec("redis") is None:self.skipTest("redis extra not installed")
         capacity,refill=rate_limit_settings({"GATEWAY_RATE_LIMIT_CAPACITY":"3","GATEWAY_RATE_LIMIT_REFILL_PER_SECOND":"0.25"})
         bucket=RedisBucket("redis://127.0.0.1:6379/0",capacity,refill)
         self.assertEqual((bucket.capacity,bucket.refill),(3,0.25))
+        # Same expiry boundary as rate_limit_settings, enforced directly too.
+        with self.assertRaises(ValueError):RedisBucket("redis://127.0.0.1:6379/0",1,1/MAX_RATE_LIMIT_TTL_SECONDS)
