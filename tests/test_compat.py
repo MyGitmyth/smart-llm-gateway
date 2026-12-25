@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from llm_gateway.api import create_app
 from llm_gateway.core import Circuit, Gateway, Route, TeamPolicy
 from llm_gateway.governance import Ledger, MemoryBucket
-from llm_gateway.providers import HTTPProvider, ProviderError
+from llm_gateway.providers import DemoProvider, HTTPProvider, ProviderError
 
 TOKEN = "test-token-abcdefghijklmnopqrstuvwxyz"
 HISTORY = [{"role":"system","content":"Be brief."},
@@ -58,6 +58,32 @@ class CompatTests(unittest.TestCase):
         usage=self.client.get("/v1/usage",headers=self.headers).json()
         self.assertEqual(usage["attempts"],2)
         self.assertEqual(usage["unknown_attempts"],1)
+
+    def test_chat_with_deterministic_demo_provider(self):
+        demo = DemoProvider("demo")
+        gateway = Gateway([Route(demo)], Ledger(Path(self.tmp.name)/"demo.sqlite"),
+                          MemoryBucket(capacity=50), {"team":TeamPolicy(10000,10000)},
+                          sleeper=lambda _:None)
+        expected = demo.complete(HISTORY[-1]["content"], 12)
+        with TestClient(create_app(gateway, {TOKEN:"team"}), raise_server_exceptions=False) as client:
+            r = client.post("/v1/chat/completions", json=self.body, headers=self.headers)
+            self.assertEqual(r.status_code, 200, r.text)
+            data = r.json()
+            self.assertEqual(data["object"], "chat.completion")
+            self.assertEqual(data["model"], "synthetic")
+            self.assertEqual(data["choices"][0]["message"],
+                             {"role":"assistant", "content":expected.text})
+            self.assertEqual(data["choices"][0]["finish_reason"], expected.finish_reason)
+            self.assertEqual(data["usage"], {"prompt_tokens":expected.input_tokens,
+                                              "completion_tokens":expected.output_tokens,
+                                              "total_tokens":expected.input_tokens+expected.output_tokens})
+            self.assertEqual(r.headers["X-Gateway-Provider"], "demo")
+            trace = r.headers["X-Gateway-Trace-Id"]
+            self.assertRegex(trace, r"^[0-9a-f]{32}$")
+            self.assertEqual(data["id"], "chatcmpl-"+trace)
+            blocked = client.post("/v1/chat/completions", json={**self.body,"stream":True}, headers=self.headers)
+            self.assertEqual(blocked.status_code, 400)
+            self.assertEqual(gateway.ledger.report("team")["attempts"], 1)
 
     def test_models_and_auth(self):
         self.assertEqual(self.client.get("/v1/models").status_code,401)

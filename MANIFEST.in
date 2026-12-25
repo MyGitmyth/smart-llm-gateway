@@ -1,0 +1,2 @@
+include CHANGELOG.md RELEASE_NOTES.md
+include scripts/verify_distribution.py
