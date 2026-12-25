@@ -4,7 +4,7 @@
 
 A reliability-focused Python/FastAPI gateway with ordered model-provider failover, atomic daily per-team token/estimated-cost reservations, Redis token-bucket rate limits, an in-process circuit breaker, and privacy-conscious traces. The interactive fault lab runs synthetic scenarios without API keys; the local API can call a real Ollama model, OpenAI or Anthropic via explicit operator configuration.
 
-**[Try the interactive demo](https://mygitmyth.github.io/MyGitmyth/demos/gateway/)** · [Releases and installation artifacts](https://github.com/MyGitmyth/smart-llm-gateway/releases) · [Contributing](CONTRIBUTING.md)
+**[Try the interactive demo](https://mygitmyth.github.io/MyGitmyth/demos/gateway/)** · [Releases and installation artifacts](https://github.com/MyGitmyth/smart-llm-gateway/releases) · [5-minute quickstart](docs/QUICKSTART.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 ![Actual reliability lab showing injected primary failures and fallback](docs/demo.jpg)
 
