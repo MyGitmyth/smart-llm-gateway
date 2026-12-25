@@ -55,22 +55,33 @@ jobs:
         with: {name: compose-smoke, path: "compose-demo.json\nmetrics-result.json"}
   package:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.distributions.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install build twine
       - run: python -m build && twine check dist/*
+      - id: distributions
+        run: |
+          version="$(python scripts/verify_distribution.py)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: |
           python -m venv /tmp/gateway-wheel
           /tmp/gateway-wheel/bin/pip install --no-deps dist/*.whl
           cd /tmp
-          /tmp/gateway-wheel/bin/python -c 'from importlib.metadata import version; from importlib.resources import files; assert version("smart-llm-gateway")=="0.2.0"; assert files("llm_gateway").joinpath("demo.html").is_file()'
+          /tmp/gateway-wheel/bin/python -c 'import os; from importlib.metadata import version; from importlib.resources import files; assert version("smart-llm-gateway")==os.environ["EXPECTED_VERSION"]; assert files("llm_gateway").joinpath("demo.html").is_file()'
+        env:
+          EXPECTED_VERSION: ${{ steps.distributions.outputs.version }}
       - uses: actions/upload-artifact@v4
         with: {name: python-distributions, path: dist/}
   release:
     needs: [unit, integration, compose, package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: gateway-release-${{ needs.package.outputs.version }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -81,11 +92,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: browser-demo, path: demo-evidence}
       - run: |
-          if gh release view v0.2.0 >/dev/null 2>&1; then
-            echo 'v0.2.0 already exists; release assets are immutable in this workflow.'
+          tag="v$RELEASE_VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already exists; release assets are immutable in this workflow."
           else
-            gh release create v0.2.0 dist/* demo-evidence/gateway-demo.webm demo-evidence/benchmark.json \
-              --target "${GITHUB_SHA}" --title "v0.2.0: OpenAI-style chat gateway" --notes-file RELEASE_NOTES.md
+            gh release create "$tag" dist/* demo-evidence/gateway-demo.webm demo-evidence/benchmark.json \
+              --target "${GITHUB_SHA}" --title "$tag: Smart LLM Gateway" --notes-file RELEASE_NOTES.md
           fi
         env:
+          RELEASE_VERSION: ${{ needs.package.outputs.version }}
           GH_TOKEN: ${{ github.token }}

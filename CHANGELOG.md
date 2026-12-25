@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1
+
+- Fix deterministic demo adapter chat-history compatibility and add a regression test ([#8](https://github.com/MyGitmyth/smart-llm-gateway/pull/8), @gavloz-dev).
+- Document bounded curl smoke tests for chat and unsupported streaming ([#4](https://github.com/MyGitmyth/smart-llm-gateway/pull/4), @KristofersJurevics).
+- Add a quickstart, public roadmap, and real installation feedback template.
+- Verify wheel and source metadata against the project version; derive GitHub release tag and API metadata from the package version.
+
 ## v0.2.0
 
 - Limited OpenAI-style text chat completions and model discovery, with explicit rejection of unsupported features.

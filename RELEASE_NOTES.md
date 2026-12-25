@@ -1,9 +1,10 @@
-## v0.2.0 — local-first LLM reliability gateway
+## v0.2.1 — chat demo compatibility and onboarding
 
-- Try the [no-key interactive reliability lab](https://mygitmyth.github.io/MyGitmyth/demos/gateway/).
-- Use a limited OpenAI-style non-streaming text chat API with the logical model `auto`. Provider selection is controlled by the operator, not clients.
-- Preserve multi-turn roles through bounded provider retries and route fallback, with per-team estimated token/cost reservations.
-- Try the Compose development stack, monitor synthetic fault scenarios in Prometheus/Grafana, and inspect reproducible benchmark output.
-- Download the Python wheel or source distribution below. The package is **not published on PyPI**. The release also includes a recording of the actual browser fault lab and measured synthetic benchmark JSON.
+This patch fixes the injectable deterministic demo adapter for the supported text-chat API. It remains a synthetic, prompt-based adapter, not a simulated real model.
 
-The demo is synthetic. Local Ollama integration is tested separately; paid OpenAI/Anthropic adapter contracts are tested with substitutes, not live paid credentials. No streaming, tools, multimodal requests or production security guarantee.
+- Synthetic chat history now works with deterministic demo providers, with HTTP, usage, trace and streaming-rejection regression coverage ([#8](https://github.com/MyGitmyth/smart-llm-gateway/pull/8), thanks @gavloz-dev).
+- New reproducible curl smoke examples for successful chat and rejected streaming ([#4](https://github.com/MyGitmyth/smart-llm-gateway/pull/4), thanks @KristofersJurevics).
+- New [quickstart](https://github.com/MyGitmyth/smart-llm-gateway/blob/main/docs/QUICKSTART.md), [roadmap](https://github.com/MyGitmyth/smart-llm-gateway/blob/main/ROADMAP.md) and usage feedback template.
+- Release automation validates wheel and source metadata against the project version and preserves existing release assets.
+
+Download the wheel/source distribution from the release assets. The package is not published on PyPI. The browser lab and benchmarks use synthetic scenarios; the real local Ollama/Redis integration is verified separately. Paid cloud adapters are tested with substitutes. Streaming, tools and multimodal requests remain unsupported, and no production security guarantee is made.

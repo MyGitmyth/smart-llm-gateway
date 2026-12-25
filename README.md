@@ -141,7 +141,7 @@ The benchmark measures sequential gateway overhead with real SQLite reservations
 
 ## Install a release
 
-[GitHub Releases](https://github.com/MyGitmyth/smart-llm-gateway/releases) contains the versioned wheel/source archive once the verification pipeline passes. Download the wheel and install with `python -m pip install './smart_llm_gateway-0.2.0-py3-none-any.whl[api]'`. This package has not been published to PyPI.
+[GitHub Releases](https://github.com/MyGitmyth/smart-llm-gateway/releases) contains the versioned wheel/source archive once the verification pipeline passes. Download the wheel and install with `python -m pip install './smart_llm_gateway-0.2.1-py3-none-any.whl[api]'` (example for v0.2.1; use the filename of the version you downloaded). This package has not been published to PyPI.
 
 ## Verification
 
