@@ -53,6 +53,8 @@ export OLLAMA_MODEL=qwen3:0.6b
 uvicorn llm_gateway.api:app --host 127.0.0.1 --port 8088
 ```
 
+The per-team request rate limit defaults to a token bucket of capacity 10 refilling at 1 request/second. Operators can tune both limiters (in-process and Redis) without changing source: set `GATEWAY_RATE_LIMIT_CAPACITY` to an integer from 1 to 10000 and/or `GATEWAY_RATE_LIMIT_REFILL_PER_SECOND` to a number above 0 and at most 10000. Invalid values fail start-up with an error naming the variable. Token and cost accounting are unaffected.
+
 POST a prompt to `/v1/complete` (optional `json_mode: true` requests JSON-object mode from Ollama and OpenAI; Anthropic is prompt-only, and consumers must validate output) using `Authorization: Bearer <team token>`. Use `GET /v1/usage` with the same credential to inspect the team's UTC-day usage and policy. Real provider mode has no synthetic success fallback. Provider URLs are fixed; model names and credentials are server-side only. No free cloud calls are implied.
 
 ### Use an OpenAI-style client (limited text subset)
